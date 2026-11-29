@@ -48,6 +48,20 @@ built as `http://`.
 |---|:--:|---|---|
 | `TIKTOK_URL` | optional | empty | Full TikTok profile URL. Empty hides the footer icon. |
 
+## Gallery media
+
+| Variable | Required | Default | What it does |
+|---|:--:|---|---|
+| `MEDIA_ROOT` | optional | `BASE_DIR/media` | Filesystem location for gallery display images, thumbnails and posters. Absolute paths outside the repo are allowed; relative paths resolve from `BASE_DIR`. Web and worker need write access to `originals/`, `display/` and `thumbs/`; the web server needs read access. |
+| `MEDIA_URL` | optional | `/gallery/media/` | Browser-facing prefix for gallery media. Must be a same-origin path (leading slash, trailing slash, no host); settings fails fast otherwise. Not a public static route: media is only reachable through the login-checked view. |
+
+## System dependencies
+
+`ffmpeg` (with `ffprobe`) must be on the `PATH` of the worker that processes
+gallery videos. It is not a Python package, so it is not pinned in
+`requirements.txt`; the image and thumbnail pipeline needs only Pillow and
+`pillow-heif`, which are.
+
 ## Email
 
 All mail keys are optional. With `EMAIL_HOST` empty, dev uses Django's console

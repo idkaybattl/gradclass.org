@@ -8,3 +8,5 @@ sqlparse==0.5.5
 pydantic==2.13.4
 django-phonenumber-field==8.4.0
 phonenumbers==9.0.34
+Pillow==13.0.0
+pillow-heif==1.9.0

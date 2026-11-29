@@ -777,12 +777,12 @@ Order matters: settings first, then the reset flow, then the admin fallback.
 - [x] Set a monitored static `Reply-To` (e.g. the class contact address) while
   `From` stays noreply, so replies do not vanish. (`DEFAULT_REPLY_TO` is in
   settings and passed as `reply_to` on the reset mail.)
-- [ ] Ops, not code: SPF, DKIM and DMARC for the sending domain, and the
+- [x] Ops, not code: SPF, DKIM and DMARC for the sending domain, and the
   `DEFAULT_FROM_EMAIL` address must be authorized by the SMTP account.
   Otherwise reset mails land in spam.
 - [x] Set `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` so
   reset links are built as `https://` behind the TLS proxy.
-- [ ] Ops: the proxy must send/overwrite `X-Forwarded-Proto: https`, and
+- [x] Ops: the proxy must send/overwrite `X-Forwarded-Proto: https`, and
   production must set `ALLOWED_HOSTS` to the real host. Reset links also use
   `request.get_host()`, so a rewritten `Host` produces wrong links.
 
@@ -1858,6 +1858,8 @@ and served only to logged-in users. No albums, public links, likes or comments.
   extracted for the grid and the detail view.
 - Only the processed display file and thumbnail/poster are kept. The original
   upload is deleted after processing; this removes EXIF/GPS and saves disk.
+  Failed uploads delete the original after the final attempt, with no debugging
+  copy kept.
 - Files live under `media/gallery/{originals,display,thumbs}/<uuid>.<ext>`.
   The model carries a `uuid` used by `upload_to`, so names are opaque. The
   originals directory is transient.
@@ -1946,10 +1948,22 @@ and served only to logged-in users. No albums, public links, likes or comments.
 | Video output | H.264/AAC, longest edge ≤ 1920 px |
 | Files per batch | 20 |
 | Uploads per user | 20 per hour, 60 per day |
-| Per-user total storage | open, see “Open” |
+| Total gallery storage | `GALLERY_TOTAL_CAP_BYTES`, default 500 GB |
+| Per-user storage | `GALLERY_USER_CAP_BYTES`, default 80 GB |
+| Free-disk floor | `GALLERY_MIN_FREE_BYTES`, default 100 GB |
 
 Per-file format, size and duration limits always apply; `bypass_gallery_limits`
 only lifts the counters and the batch cap.
+
+The three storage caps are environment byte counts (binary units) with defaults
+of 500 GB, 80 GB and 100 GB. When any of them is reached, new uploads are
+rejected with a clear feedback message; existing items are never deleted
+automatically. No storage cap is bypassable: `bypass_gallery_limits` only
+lifts the counters and the batch cap. Usage is measured in stored bytes
+(display file plus thumbnail), not the original upload size. The free-disk
+floor is checked against the filesystem holding `MEDIA_ROOT` with
+`shutil.disk_usage`, so a dev machine with less free space than the floor
+lowers it in `.env`.
 
 **Home page**
 
@@ -1966,6 +1980,8 @@ only lifts the counters and the batch cap.
 - `batch_id` is a server-generated UUID handed to the upload panel; every file
   request in the session carries it, which makes the per-batch cap and status
   polling possible without trusting a client-side counter.
+- `size` is the stored byte count of the display file plus thumbnail, written
+  after processing; it drives the per-user and total storage counters.
 - `GalleryConsent`: `user` FK, `version`, `accepted_at`, `revoked_at`.
 - `GalleryReport`: `item` FK, `reporter` FK, `reason`, `note`, `created_at`,
   `resolved_at`, `resolved_by`; `unique_together = ("item", "reporter")`.
@@ -1996,7 +2012,7 @@ Item detail overlay:
 
 - Media on top (image, or `video` with controls, `playsinline`,
   `preload="metadata"` and the poster), then caption, uploader, date and event
-  link.
+  link. The uploader name links to the profile overlay.
 - Actions: “Bearbeiten” (own), “Melden” (not own), “Löschen” (own or
   `manage_gallery`).
 - For `manage_gallery`: reports with reporter, reason, note and
@@ -2023,13 +2039,16 @@ Event detail:
 
 **Settings, dependencies, models**
 
-- [ ] Add `Pillow` and `pillow-heif` to `requirements.txt`; document `ffmpeg`
+- [x] Add `Pillow` and `pillow-heif` to `requirements.txt`; document `ffmpeg`
   as a system dependency.
-- [ ] `settings.py`: read `MEDIA_ROOT` and `MEDIA_URL` from the environment;
+- [x] `settings.py`: read `MEDIA_ROOT` and `MEDIA_URL` from the environment;
   default to `BASE_DIR / "media"` and `/gallery/media/`. Accept an absolute
   `MEDIA_ROOT` outside the repo. Require `MEDIA_URL` to be a same-origin path
   (leading slash, no host); fail fast otherwise. Do not add a public static
   route.
+- [ ] Read `GALLERY_TOTAL_CAP_BYTES`, `GALLERY_USER_CAP_BYTES` and
+  `GALLERY_MIN_FREE_BYTES` from the environment with the defaults above;
+  document them in `docs/environment.md`.
 - [ ] Ensure `MEDIA_ROOT` and the `originals/`, `display/` and `thumbs/`
   subdirectories exist and are writable by web and worker, with read access
   for Caddy; document ownership. Keep `FILE_UPLOAD_MAX_MEMORY_SIZE` small
@@ -2114,6 +2133,8 @@ Event detail:
   CSRF, consent, rate limits, size/type/duration validation; enforce the batch
   cap server-side; create `status=queued`; return the row state the JS needs
   (item id, status).
+- [ ] Enforce the total, per-user and free-disk caps before accepting a file;
+  return a distinct feedback status per cap.
 - [ ] `gallery_upload_status`: GET by `batch_id`, scoped to the uploader;
   return statuses and thumbnail URLs for polling; never expose other users’
   pending items.
@@ -2144,7 +2165,8 @@ Event detail:
   `gallery-item-delete`, `gallery-media`, `gallery-media-auth`,
   `gallery-report`, `gallery-report-resolve`.
 - [ ] Feedback statuses for uploaded/processing, report, resolve, delete,
-  limits, consent required and invalid file.
+  limits (including the three storage caps), consent required and invalid
+  file.
 
 **Templates and assets**
 
@@ -2187,6 +2209,8 @@ Event detail:
   revocation blocks further uploads.
 - [ ] Limits: per-file size/type/duration, batch cap, hourly/daily counters,
   bypass capability.
+- [ ] Storage caps: per-user, total and free-disk floor reject uploads at the
+  boundary; existing items stay untouched.
 - [ ] Multi-upload: partial success; one item per file; caption, date and event
   are saved per file.
 - [ ] Pipeline: image resize/WebP/EXIF strip/date; video transcode/poster/
@@ -2218,12 +2242,9 @@ Event detail:
 
 ## Open
 
-- The numeric limits are proposals; adjust after the first real upload.
-- Per-user total storage cap and a disk-space warning for the home server.
+- The other numeric limits (file sizes, batch size, hourly/daily counters) are
+  proposals; adjust after the first real upload.
 - Caddy details: media root, cache headers, upload timeouts.
-- Should failed uploads keep the original for debugging, or delete it
-  immediately? Default: delete after the final attempt.
-- Should the uploader name link to the profile overlay? Default: yes.
 - Slideshow placement and timing on the home page.
 
 ## Out of scope

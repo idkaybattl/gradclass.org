@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -145,6 +146,29 @@ STORAGES = {
         "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage",
     },
 }
+
+# Gallery media. MEDIA_ROOT is the storage location and may be an absolute path
+# outside the repo; relative values are taken from BASE_DIR. MEDIA_URL is the
+# browser-facing prefix and must stay a same-origin path: an absolute or
+# cross-site URL would drop the session cookie on <img>/<video> requests and add
+# a third party. It is not a public static route.
+
+_media_root = os.environ.get("MEDIA_ROOT", "").strip()
+MEDIA_ROOT = Path(_media_root).expanduser() if _media_root else BASE_DIR / "media"
+if not MEDIA_ROOT.is_absolute():
+    MEDIA_ROOT = BASE_DIR / MEDIA_ROOT
+
+MEDIA_URL = os.environ.get("MEDIA_URL", "").strip() or "/gallery/media/"
+if (
+    not MEDIA_URL.startswith("/")
+    or MEDIA_URL.startswith("//")
+    or "://" in MEDIA_URL
+    or not MEDIA_URL.endswith("/")
+):
+    raise ImproperlyConfigured(
+        "MEDIA_URL must be a same-origin path like '/gallery/media/' "
+        f"(got {MEDIA_URL!r})."
+    )
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
