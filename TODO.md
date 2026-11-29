@@ -2046,10 +2046,10 @@ Event detail:
   `MEDIA_ROOT` outside the repo. Require `MEDIA_URL` to be a same-origin path
   (leading slash, no host); fail fast otherwise. Do not add a public static
   route.
-- [ ] Read `GALLERY_TOTAL_CAP_BYTES`, `GALLERY_USER_CAP_BYTES` and
+- [x] Read `GALLERY_TOTAL_CAP_BYTES`, `GALLERY_USER_CAP_BYTES` and
   `GALLERY_MIN_FREE_BYTES` from the environment with the defaults above;
   document them in `docs/environment.md`.
-- [ ] Ensure `MEDIA_ROOT` and the `originals/`, `display/` and `thumbs/`
+- [x] Ensure `MEDIA_ROOT` and the `originals/`, `display/` and `thumbs/`
   subdirectories exist and are writable by web and worker, with read access
   for Caddy; document ownership. Keep `FILE_UPLOAD_MAX_MEMORY_SIZE` small
   enough that uploads land in temp files.

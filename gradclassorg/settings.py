@@ -170,6 +170,31 @@ if (
         f"(got {MEDIA_URL!r})."
     )
 
+# Created here so every entry point (web, worker, tests) has the layout and an
+# unwritable MEDIA_ROOT fails at startup instead of on the first upload.
+for _media_subdir in ("originals", "display", "thumbs"):
+    (MEDIA_ROOT / _media_subdir).mkdir(parents=True, exist_ok=True)
+
+
+def _env_int(name, default):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            f"{name} must be an integer (got {value!r})."
+        ) from exc
+
+
+# Gallery storage caps in bytes, in binary units. No cap is bypassable: only
+# GALLERY_MIN_FREE_BYTES is checked against the disk, the other two against the
+# stored bytes of ready items.
+GALLERY_TOTAL_CAP_BYTES = _env_int("GALLERY_TOTAL_CAP_BYTES", 500 * 1024**3)
+GALLERY_USER_CAP_BYTES = _env_int("GALLERY_USER_CAP_BYTES", 80 * 1024**3)
+GALLERY_MIN_FREE_BYTES = _env_int("GALLERY_MIN_FREE_BYTES", 100 * 1024**3)
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 

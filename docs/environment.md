@@ -54,6 +54,17 @@ built as `http://`.
 |---|:--:|---|---|
 | `MEDIA_ROOT` | optional | `BASE_DIR/media` | Filesystem location for gallery display images, thumbnails and posters. Absolute paths outside the repo are allowed; relative paths resolve from `BASE_DIR`. Web and worker need write access to `originals/`, `display/` and `thumbs/`; the web server needs read access. |
 | `MEDIA_URL` | optional | `/gallery/media/` | Browser-facing prefix for gallery media. Must be a same-origin path (leading slash, trailing slash, no host); settings fails fast otherwise. Not a public static route: media is only reachable through the login-checked view. |
+| `GALLERY_TOTAL_CAP_BYTES` | optional | 500 GiB | Uploads stop once total stored gallery media reaches this. Not bypassable by any capability. |
+| `GALLERY_USER_CAP_BYTES` | optional | 80 GiB | Per-uploader stored media cap, same enforcement. |
+| `GALLERY_MIN_FREE_BYTES` | optional | 100 GiB | Uploads stop when the filesystem holding `MEDIA_ROOT` has less free space than this. Lower it on a dev machine with a small disk. |
+
+Caps are integer byte counts; the defaults use binary units
+(`500 * 1024**3` etc.). `originals/`, `display/` and `thumbs/` are created at
+startup if missing. The web process and the media worker are one OS user that
+owns `MEDIA_ROOT`; the reverse proxy only needs read access to `display/` and
+`thumbs/` (`originals/` is transient), for example
+`chgrp -R caddy media && chmod -R g+rX media`. Back up `display/` and `thumbs/`
+only.
 
 ## System dependencies
 
