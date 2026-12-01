@@ -554,6 +554,39 @@ class PollSuggestionTests(PollTestCase):
 
         self.assertContains(response, "von student")
 
+    def test_view_poll_results_capability_sees_private_suggestions(self):
+        viewer = self.make_results_viewer()
+        poll = self.make_poll(
+            phase=Poll.Phase.SUGGESTIONS,
+            mode=Poll.Mode.SUGGESTIONS,
+            approved=(),
+            suggested=("Geheim",),
+            suggestions_public=False,
+        )
+        url = reverse("poll-details", args=[poll.pk])
+
+        self.client.force_login(self.student)
+        self.assertNotContains(self.client.get(url), "Geheim")
+
+        self.client.force_login(viewer)
+        self.assertContains(self.client.get(url), "Geheim")
+
+    def test_view_poll_results_capability_sees_private_empty_state(self):
+        viewer = self.make_results_viewer()
+        poll = self.make_poll(
+            phase=Poll.Phase.SUGGESTIONS,
+            mode=Poll.Mode.SUGGESTIONS,
+            approved=(),
+            suggested=(),
+            suggestions_public=False,
+        )
+
+        self.client.force_login(viewer)
+        response = self.client.get(reverse("poll-details", args=[poll.pk]))
+
+        self.assertContains(response, "Noch keine Vorschläge.")
+        self.assertNotContains(response, "noch nicht öffentlich")
+
     def test_suggestions_public_toggle_hides_them_from_students(self):
         poll = self.make_poll(
             phase=Poll.Phase.SUGGESTIONS,

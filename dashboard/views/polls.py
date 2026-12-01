@@ -24,6 +24,7 @@ from ..models import OPTION_LABEL_MAX_LENGTH, BallotVote, Option, Poll
 from ..permissions import (
     can_create_poll,
     can_manage_poll,
+    can_view_all_poll_results,
     can_view_poll_option_authors,
     can_view_poll_results,
 )
@@ -117,6 +118,9 @@ def poll_details_context(
     question = get_poll_question(poll)
     is_manager = can_manage_poll(user, poll)
     can_view_authors = can_view_poll_option_authors(user, poll)
+    can_view_suggestions = (
+        poll.suggestions_public or is_manager or can_view_all_poll_results(user)
+    )
     can_moderate = is_manager and phase in {
         Poll.Phase.SUGGESTIONS,
         Poll.Phase.MODERATION,
@@ -125,7 +129,7 @@ def poll_details_context(
     options = []
     moderation_options = []
     if phase in {Poll.Phase.SUGGESTIONS, Poll.Phase.MODERATION}:
-        if is_manager or poll.suggestions_public:
+        if can_view_suggestions:
             options_queryset = question.options.filter(
                 state__in=[Option.State.SUGGESTED, Option.State.APPROVED]
             )
@@ -183,6 +187,7 @@ def poll_details_context(
         "options": options,
         "is_manager": is_manager,
         "can_view_authors": can_view_authors,
+        "can_view_suggestions": can_view_suggestions,
         "can_moderate": can_moderate,
         "can_suggest": phase == Poll.Phase.SUGGESTIONS,
         "can_edit": can_edit,

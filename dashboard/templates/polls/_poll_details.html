@@ -74,7 +74,7 @@
             <summary>Vorschläge anzeigen ({{ options|length }})</summary>
             {% include "polls/_suggestion_list.html" %}
         </details>
-        {% elif is_manager or poll.suggestions_public %}
+        {% elif can_view_suggestions %}
         <p>Noch keine Vorschläge.</p>
         {% else %}
         <p>Die Vorschläge sind noch nicht öffentlich.</p>
